@@ -1,0 +1,1082 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Simon Says - A classic memory game with a beautiful skeuomorphic design">
+    <title>Simon Says — Memory Game</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700;800;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        /* ── Reset ─────────────────────────────────────── */
+        *, *::before, *::after {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        /* ── Body & Background ─────────────────────────── */
+        body {
+            font-family: 'Inter', sans-serif;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background:
+                radial-gradient(ellipse at 30% 20%, rgba(60, 60, 80, 0.5) 0%, transparent 60%),
+                radial-gradient(ellipse at 70% 80%, rgba(40, 35, 55, 0.5) 0%, transparent 60%),
+                linear-gradient(180deg, #1a1a2e 0%, #16213e 40%, #0f3460 100%);
+            overflow: hidden;
+            user-select: none;
+        }
+
+        /* Subtle noise texture overlay */
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* ── Title ─────────────────────────────────────── */
+        h1 {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 2.2rem;
+            font-weight: 800;
+            letter-spacing: 6px;
+            text-transform: uppercase;
+            color: #c8ccd4;
+            text-shadow:
+                0 0 10px rgba(200, 210, 230, 0.15),
+                0 2px 4px rgba(0, 0, 0, 0.6);
+            margin-bottom: 28px;
+            position: relative;
+            z-index: 1;
+            animation: titleGlow 3s ease-in-out infinite alternate;
+        }
+
+        @keyframes titleGlow {
+            0%   { text-shadow: 0 0 10px rgba(200, 210, 230, 0.15), 0 2px 4px rgba(0, 0, 0, 0.6); }
+            100% { text-shadow: 0 0 20px rgba(200, 220, 255, 0.25), 0 2px 4px rgba(0, 0, 0, 0.6), 0 0 40px rgba(100, 140, 255, 0.08); }
+        }
+
+        /* ── Console Body ──────────────────────────────── */
+        .console {
+            position: relative;
+            z-index: 1;
+            width: 420px;
+            height: 420px;
+            border-radius: 50%;
+            /* Dark plastic body */
+            background:
+                radial-gradient(ellipse at 35% 25%, rgba(80, 85, 100, 0.4) 0%, transparent 50%),
+                radial-gradient(ellipse at 65% 75%, rgba(30, 25, 40, 0.5) 0%, transparent 50%),
+                linear-gradient(145deg, #2a2d3a 0%, #1e1f2e 50%, #15161f 100%);
+            box-shadow:
+                /* Outer rim highlight */
+                inset 0 2px 3px rgba(255, 255, 255, 0.08),
+                inset 0 -2px 3px rgba(0, 0, 0, 0.3),
+                /* Outer shadow (depth) */
+                0 8px 30px rgba(0, 0, 0, 0.6),
+                0 20px 60px rgba(0, 0, 0, 0.4),
+                0 0 80px rgba(0, 0, 0, 0.3),
+                /* Subtle colored glow beneath */
+                0 4px 40px rgba(60, 80, 180, 0.08);
+            animation: consoleEntry 0.8s cubic-bezier(0.16, 1, 0.3, 1) both;
+        }
+
+        @keyframes consoleEntry {
+            from { opacity: 0; transform: scale(0.85) translateY(30px); }
+            to   { opacity: 1; transform: scale(1) translateY(0); }
+        }
+
+        /* Metallic rim ring */
+        .console::before {
+            content: '';
+            position: absolute;
+            inset: -4px;
+            border-radius: 50%;
+            background: conic-gradient(
+                from 0deg,
+                #3a3d4a, #5a5e6e, #3a3d4a, #2a2d3a, #4a4e5e, #3a3d4a
+            );
+            z-index: -1;
+            box-shadow:
+                0 0 0 2px rgba(0, 0, 0, 0.5),
+                inset 0 0 0 2px rgba(255, 255, 255, 0.03);
+        }
+
+        /* ── Colored Pads ──────────────────────────────── */
+        .pads {
+            position: absolute;
+            inset: 18px;
+            border-radius: 50%;
+            overflow: hidden;
+        }
+
+        .pad {
+            position: absolute;
+            width: 50%;
+            height: 50%;
+            cursor: pointer;
+            transition: filter 0.08s ease, transform 0.08s ease;
+            border: 3px solid rgba(0, 0, 0, 0.5);
+        }
+
+        .pad::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+        }
+
+        /* ── Green (top-left) ── */
+        .pad.green {
+            top: 0; left: 0;
+            border-radius: 100% 0 0 0;
+            background:
+                radial-gradient(ellipse at 30% 30%, rgba(255,255,255,0.15) 0%, transparent 50%),
+                radial-gradient(ellipse at 70% 70%, rgba(0,0,0,0.2) 0%, transparent 50%),
+                linear-gradient(145deg, #2ecc40 0%, #1e9e30 40%, #167a24 100%);
+            border-right: 4px solid rgba(0, 0, 0, 0.6);
+            border-bottom: 4px solid rgba(0, 0, 0, 0.6);
+            box-shadow:
+                inset 4px 4px 12px rgba(255, 255, 255, 0.12),
+                inset -4px -4px 12px rgba(0, 0, 0, 0.25);
+        }
+
+        .pad.green:active, .pad.green.active {
+            background:
+                radial-gradient(ellipse at 40% 40%, rgba(255,255,255,0.5) 0%, transparent 40%),
+                radial-gradient(ellipse at 60% 60%, rgba(50,255,80,0.4) 0%, transparent 60%),
+                linear-gradient(145deg, #5ff06e 0%, #3ce650 40%, #2ecc40 100%);
+            box-shadow:
+                inset 2px 2px 8px rgba(255, 255, 255, 0.2),
+                inset -2px -2px 8px rgba(0, 0, 0, 0.15),
+                0 0 30px rgba(50, 255, 80, 0.35),
+                0 0 60px rgba(50, 255, 80, 0.15);
+            filter: brightness(1.3);
+        }
+
+        /* ── Red (top-right) ── */
+        .pad.red {
+            top: 0; right: 0;
+            border-radius: 0 100% 0 0;
+            background:
+                radial-gradient(ellipse at 70% 30%, rgba(255,255,255,0.15) 0%, transparent 50%),
+                radial-gradient(ellipse at 30% 70%, rgba(0,0,0,0.2) 0%, transparent 50%),
+                linear-gradient(215deg, #e74c3c 0%, #c0392b 40%, #962d22 100%);
+            border-left: 4px solid rgba(0, 0, 0, 0.6);
+            border-bottom: 4px solid rgba(0, 0, 0, 0.6);
+            box-shadow:
+                inset -4px 4px 12px rgba(255, 255, 255, 0.12),
+                inset 4px -4px 12px rgba(0, 0, 0, 0.25);
+        }
+
+        .pad.red:active, .pad.red.active {
+            background:
+                radial-gradient(ellipse at 60% 40%, rgba(255,255,255,0.5) 0%, transparent 40%),
+                radial-gradient(ellipse at 40% 60%, rgba(255,80,80,0.4) 0%, transparent 60%),
+                linear-gradient(215deg, #ff6b5e 0%, #e7604f 40%, #e74c3c 100%);
+            box-shadow:
+                inset -2px 2px 8px rgba(255, 255, 255, 0.2),
+                inset 2px -2px 8px rgba(0, 0, 0, 0.15),
+                0 0 30px rgba(255, 80, 60, 0.35),
+                0 0 60px rgba(255, 80, 60, 0.15);
+            filter: brightness(1.3);
+        }
+
+        /* ── Yellow (bottom-left) ── */
+        .pad.yellow {
+            bottom: 0; left: 0;
+            border-radius: 0 0 0 100%;
+            background:
+                radial-gradient(ellipse at 30% 70%, rgba(255,255,255,0.12) 0%, transparent 50%),
+                radial-gradient(ellipse at 70% 30%, rgba(0,0,0,0.2) 0%, transparent 50%),
+                linear-gradient(35deg, #f1c40f 0%, #d4a90a 40%, #b08e08 100%);
+            border-right: 4px solid rgba(0, 0, 0, 0.6);
+            border-top: 4px solid rgba(0, 0, 0, 0.6);
+            box-shadow:
+                inset 4px -4px 12px rgba(255, 255, 255, 0.12),
+                inset -4px 4px 12px rgba(0, 0, 0, 0.25);
+        }
+
+        .pad.yellow:active, .pad.yellow.active {
+            background:
+                radial-gradient(ellipse at 40% 60%, rgba(255,255,255,0.5) 0%, transparent 40%),
+                radial-gradient(ellipse at 60% 40%, rgba(255,220,60,0.4) 0%, transparent 60%),
+                linear-gradient(35deg, #ffe14d 0%, #ffd633 40%, #f1c40f 100%);
+            box-shadow:
+                inset 2px -2px 8px rgba(255, 255, 255, 0.2),
+                inset -2px 2px 8px rgba(0, 0, 0, 0.15),
+                0 0 30px rgba(255, 220, 60, 0.35),
+                0 0 60px rgba(255, 220, 60, 0.15);
+            filter: brightness(1.3);
+        }
+
+        /* ── Blue (bottom-right) ── */
+        .pad.blue {
+            bottom: 0; right: 0;
+            border-radius: 0 0 100% 0;
+            background:
+                radial-gradient(ellipse at 70% 70%, rgba(255,255,255,0.12) 0%, transparent 50%),
+                radial-gradient(ellipse at 30% 30%, rgba(0,0,0,0.2) 0%, transparent 50%),
+                linear-gradient(325deg, #2980b9 0%, #2471a3 40%, #1a5276 100%);
+            border-left: 4px solid rgba(0, 0, 0, 0.6);
+            border-top: 4px solid rgba(0, 0, 0, 0.6);
+            box-shadow:
+                inset -4px -4px 12px rgba(255, 255, 255, 0.12),
+                inset 4px 4px 12px rgba(0, 0, 0, 0.25);
+        }
+
+        .pad.blue:active, .pad.blue.active {
+            background:
+                radial-gradient(ellipse at 60% 60%, rgba(255,255,255,0.5) 0%, transparent 40%),
+                radial-gradient(ellipse at 40% 40%, rgba(80,180,255,0.4) 0%, transparent 60%),
+                linear-gradient(325deg, #4da6e0 0%, #3d96d0 40%, #2980b9 100%);
+            box-shadow:
+                inset -2px -2px 8px rgba(255, 255, 255, 0.2),
+                inset 2px 2px 8px rgba(0, 0, 0, 0.15),
+                0 0 30px rgba(80, 180, 255, 0.35),
+                0 0 60px rgba(80, 180, 255, 0.15);
+            filter: brightness(1.3);
+        }
+
+        /* Pad disabled state */
+        .pad.disabled {
+            pointer-events: none;
+            cursor: default;
+        }
+
+        /* ── Center Hub ────────────────────────────────── */
+        .center-hub {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 160px;
+            height: 160px;
+            border-radius: 50%;
+            /* Brushed metal look */
+            background:
+                radial-gradient(ellipse at 40% 30%, rgba(255,255,255,0.08) 0%, transparent 50%),
+                conic-gradient(
+                    from 0deg,
+                    #3a3d4e, #4a4e5e, #3a3d4e, #2e3040, #4a4e5e,
+                    #3a3d4e, #4a4e5e, #3a3d4e
+                );
+            border: 3px solid rgba(0, 0, 0, 0.5);
+            box-shadow:
+                inset 0 2px 6px rgba(255, 255, 255, 0.08),
+                inset 0 -2px 6px rgba(0, 0, 0, 0.3),
+                0 4px 20px rgba(0, 0, 0, 0.5);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            z-index: 10;
+        }
+
+        /* Inner ring detail */
+        .center-hub::before {
+            content: '';
+            position: absolute;
+            inset: 3px;
+            border-radius: 50%;
+            border: 1px solid rgba(255, 255, 255, 0.04);
+            pointer-events: none;
+        }
+
+        /* ── Score Display (LCD-style) ─────────────────── */
+        .score-display {
+            width: 80px;
+            height: 36px;
+            border-radius: 6px;
+            background:
+                linear-gradient(180deg, #0a0e12 0%, #111820 100%);
+            border: 2px solid #22262e;
+            box-shadow:
+                inset 0 1px 4px rgba(0, 0, 0, 0.6),
+                inset 0 -1px 2px rgba(255, 255, 255, 0.03),
+                0 1px 3px rgba(0, 0, 0, 0.3);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* LCD scanline effect */
+        .score-display::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: repeating-linear-gradient(
+                0deg,
+                transparent,
+                transparent 2px,
+                rgba(0, 0, 0, 0.15) 2px,
+                rgba(0, 0, 0, 0.15) 4px
+            );
+            pointer-events: none;
+        }
+
+        .score-value {
+            font-family: 'Orbitron', monospace;
+            font-size: 1.3rem;
+            font-weight: 700;
+            color: #4ade80;
+            text-shadow: 0 0 8px rgba(74, 222, 128, 0.5), 0 0 20px rgba(74, 222, 128, 0.2);
+            letter-spacing: 2px;
+            position: relative;
+            z-index: 1;
+        }
+
+        .score-value.game-over {
+            color: #f87171;
+            text-shadow: 0 0 8px rgba(248, 113, 113, 0.5), 0 0 20px rgba(248, 113, 113, 0.2);
+            font-size: 0.65rem;
+            letter-spacing: 1px;
+        }
+
+        /* ── Labels on center hub ──────────────────────── */
+        .hub-label {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.5rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 2.5px;
+            color: rgba(200, 210, 220, 0.4);
+        }
+
+        /* ── Start / Power Button ──────────────────────── */
+        .btn-start {
+            width: 52px;
+            height: 52px;
+            border-radius: 50%;
+            border: 2px solid rgba(0, 0, 0, 0.5);
+            cursor: pointer;
+            position: relative;
+            /* Plastic button */
+            background:
+                radial-gradient(ellipse at 40% 35%, rgba(255,255,255,0.15) 0%, transparent 60%),
+                linear-gradient(145deg, #3a3d4e, #2a2d3a);
+            box-shadow:
+                inset 0 1px 3px rgba(255, 255, 255, 0.08),
+                inset 0 -2px 4px rgba(0, 0, 0, 0.3),
+                0 3px 8px rgba(0, 0, 0, 0.4);
+            transition: all 0.15s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            outline: none;
+        }
+
+        .btn-start:hover {
+            background:
+                radial-gradient(ellipse at 40% 35%, rgba(255,255,255,0.2) 0%, transparent 60%),
+                linear-gradient(145deg, #454860, #353845);
+            box-shadow:
+                inset 0 1px 3px rgba(255, 255, 255, 0.1),
+                inset 0 -2px 4px rgba(0, 0, 0, 0.3),
+                0 3px 12px rgba(0, 0, 0, 0.5),
+                0 0 15px rgba(74, 222, 128, 0.1);
+        }
+
+        .btn-start:active {
+            background:
+                radial-gradient(ellipse at 50% 50%, rgba(255,255,255,0.05) 0%, transparent 60%),
+                linear-gradient(145deg, #2a2d3a, #3a3d4e);
+            box-shadow:
+                inset 0 2px 4px rgba(0, 0, 0, 0.3),
+                inset 0 -1px 2px rgba(255, 255, 255, 0.04),
+                0 1px 4px rgba(0, 0, 0, 0.3);
+            transform: scale(0.96);
+        }
+
+        /* Power icon inside button */
+        .btn-start svg {
+            width: 20px;
+            height: 20px;
+            stroke: rgba(200, 210, 230, 0.5);
+            transition: stroke 0.2s ease;
+        }
+
+        .btn-start:hover svg {
+            stroke: #4ade80;
+            filter: drop-shadow(0 0 4px rgba(74, 222, 128, 0.3));
+        }
+
+        /* LED indicator on button */
+        .led {
+            position: absolute;
+            top: 4px;
+            right: 4px;
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: #333;
+            border: 1px solid rgba(0, 0, 0, 0.4);
+            transition: all 0.3s ease;
+        }
+
+        .led.on {
+            background: #4ade80;
+            box-shadow: 0 0 6px rgba(74, 222, 128, 0.6), 0 0 12px rgba(74, 222, 128, 0.3);
+        }
+
+        .led.error {
+            background: #f87171;
+            box-shadow: 0 0 6px rgba(248, 113, 113, 0.6), 0 0 12px rgba(248, 113, 113, 0.3);
+        }
+
+        /* ── Info Bar (below console) ──────────────────── */
+        .info-bar {
+            position: relative;
+            z-index: 1;
+            display: flex;
+            align-items: center;
+            gap: 24px;
+            margin-top: 32px;
+            animation: consoleEntry 0.8s cubic-bezier(0.16, 1, 0.3, 1) 0.15s both;
+        }
+
+        .info-chip {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 18px;
+            border-radius: 14px;
+            background:
+                linear-gradient(145deg, rgba(42, 45, 58, 0.9), rgba(30, 31, 46, 0.9));
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            box-shadow:
+                inset 0 1px 2px rgba(255, 255, 255, 0.04),
+                0 3px 12px rgba(0, 0, 0, 0.3);
+        }
+
+        .info-chip-icon {
+            font-size: 1rem;
+        }
+
+        .info-chip-label {
+            font-size: 0.7rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: rgba(200, 210, 220, 0.4);
+        }
+
+        .info-chip-value {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.95rem;
+            font-weight: 700;
+            color: #e2e8f0;
+        }
+
+        /* Difficulty selector skeuomorphic knob */
+        .difficulty-wrapper {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .diff-btn {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            border: 2px solid rgba(0, 0, 0, 0.4);
+            cursor: pointer;
+            font-size: 0.6rem;
+            font-family: 'Orbitron', sans-serif;
+            font-weight: 700;
+            color: rgba(200, 210, 220, 0.4);
+            background:
+                radial-gradient(ellipse at 40% 35%, rgba(255,255,255,0.1) 0%, transparent 60%),
+                linear-gradient(145deg, #3a3d4e, #2a2d3a);
+            box-shadow:
+                inset 0 1px 2px rgba(255, 255, 255, 0.06),
+                inset 0 -1px 3px rgba(0, 0, 0, 0.2),
+                0 2px 6px rgba(0, 0, 0, 0.3);
+            transition: all 0.2s ease;
+            outline: none;
+            letter-spacing: 0.5px;
+        }
+
+        .diff-btn:hover {
+            color: rgba(220, 230, 240, 0.7);
+        }
+
+        .diff-btn.selected {
+            background:
+                radial-gradient(ellipse at 40% 35%, rgba(255,255,255,0.15) 0%, transparent 60%),
+                linear-gradient(145deg, #454860, #353845);
+            color: #4ade80;
+            border-color: rgba(74, 222, 128, 0.3);
+            box-shadow:
+                inset 0 1px 2px rgba(255, 255, 255, 0.08),
+                inset 0 -1px 3px rgba(0, 0, 0, 0.2),
+                0 2px 6px rgba(0, 0, 0, 0.3),
+                0 0 8px rgba(74, 222, 128, 0.15);
+        }
+
+        /* ── Status message ────────────────────────────── */
+        .status-msg {
+            position: relative;
+            z-index: 1;
+            margin-top: 18px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.72rem;
+            font-weight: 500;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            color: rgba(200, 210, 220, 0.35);
+            min-height: 22px;
+            transition: color 0.3s ease;
+            animation: consoleEntry 0.8s cubic-bezier(0.16, 1, 0.3, 1) 0.25s both;
+        }
+
+        .status-msg.success {
+            color: rgba(74, 222, 128, 0.7);
+        }
+
+        .status-msg.error {
+            color: rgba(248, 113, 113, 0.7);
+        }
+
+        .status-msg.watching {
+            color: rgba(250, 204, 21, 0.6);
+        }
+
+        /* ── Screw Details (decorative) ────────────────── */
+        .screw {
+            position: absolute;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background:
+                radial-gradient(ellipse at 40% 35%, rgba(255,255,255,0.15) 0%, transparent 60%),
+                conic-gradient(from 0deg, #4a4e5e, #3a3d4e, #5a5e6e, #3a3d4e);
+            border: 1px solid rgba(0, 0, 0, 0.4);
+            box-shadow:
+                inset 0 1px 1px rgba(255, 255, 255, 0.08),
+                0 1px 3px rgba(0, 0, 0, 0.4);
+            z-index: 11;
+        }
+
+        .screw::after {
+            content: '+';
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 8px;
+            color: rgba(0, 0, 0, 0.4);
+            font-weight: 900;
+        }
+
+        .screw.tl { top: 22px; left: 22px; transform: rotate(25deg); }
+        .screw.tr { top: 22px; right: 22px; transform: rotate(-15deg); }
+        .screw.bl { bottom: 22px; left: 22px; transform: rotate(45deg); }
+        .screw.br { bottom: 22px; right: 22px; transform: rotate(10deg); }
+
+        /* ── Brand label on console ─────────────────────── */
+        .brand {
+            position: absolute;
+            bottom: 38px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.42rem;
+            font-weight: 500;
+            letter-spacing: 4px;
+            text-transform: uppercase;
+            color: rgba(200, 210, 220, 0.12);
+            z-index: 11;
+        }
+
+        /* ── Responsive ────────────────────────────────── */
+        @media (max-width: 480px) {
+            .console {
+                width: 320px;
+                height: 320px;
+            }
+            .center-hub {
+                width: 120px;
+                height: 120px;
+            }
+            .score-display {
+                width: 64px;
+                height: 28px;
+            }
+            .score-value {
+                font-size: 1rem;
+            }
+            .btn-start {
+                width: 40px;
+                height: 40px;
+            }
+            h1 {
+                font-size: 1.6rem;
+                letter-spacing: 4px;
+            }
+            .info-bar {
+                gap: 12px;
+            }
+            .info-chip {
+                padding: 8px 12px;
+            }
+        }
+
+        /* ── Shake animation for wrong answer ──────────── */
+        @keyframes shakeConsole {
+            0%, 100% { transform: translate(-50%, -50%) rotate(0deg); }
+            10% { transform: translate(-50%, -50%) rotate(-2deg) translateX(-4px); }
+            30% { transform: translate(-50%, -50%) rotate(2deg) translateX(4px); }
+            50% { transform: translate(-50%, -50%) rotate(-1.5deg) translateX(-3px); }
+            70% { transform: translate(-50%, -50%) rotate(1.5deg) translateX(3px); }
+            90% { transform: translate(-50%, -50%) rotate(-0.5deg) translateX(-1px); }
+        }
+
+        .console.shake-error {
+            animation: shakeConsole 0.5s ease;
+        }
+
+        /* ── Pulse animation for correct round ─────────── */
+        @keyframes pulseSuccess {
+            0% { box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.3); }
+            70% { box-shadow: 0 0 0 15px rgba(74, 222, 128, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(74, 222, 128, 0); }
+        }
+
+        .center-hub.pulse-success {
+            animation: pulseSuccess 0.6s ease;
+        }
+
+        /* ── Highest Score Badge ────────────────────────── */
+        .high-score-badge {
+            position: absolute;
+            top: -14px;
+            right: -14px;
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            background:
+                radial-gradient(ellipse at 40% 30%, rgba(255, 215, 0, 0.2) 0%, transparent 50%),
+                linear-gradient(145deg, #b8860b, #8b6508);
+            border: 2px solid rgba(0, 0, 0, 0.4);
+            box-shadow:
+                inset 0 1px 3px rgba(255, 255, 255, 0.15),
+                inset 0 -2px 4px rgba(0, 0, 0, 0.3),
+                0 3px 10px rgba(0, 0, 0, 0.4),
+                0 0 15px rgba(255, 215, 0, 0.1);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 12;
+        }
+
+        .high-score-badge .hs-label {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.35rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: rgba(255, 248, 220, 0.6);
+        }
+
+        .high-score-badge .hs-value {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.85rem;
+            font-weight: 900;
+            color: #ffd700;
+            text-shadow: 0 0 6px rgba(255, 215, 0, 0.4);
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Simon Says</h1>
+
+    <div class="console" id="console">
+        <!-- Decorative screws -->
+        <div class="screw tl"></div>
+        <div class="screw tr"></div>
+        <div class="screw bl"></div>
+        <div class="screw br"></div>
+
+        <!-- Brand label -->
+        <div class="brand">Memory Master</div>
+
+        <!-- High score badge -->
+        <div class="high-score-badge" id="highScoreBadge">
+            <span class="hs-label">Best</span>
+            <span class="hs-value" id="highScoreVal">0</span>
+        </div>
+
+        <!-- Colored pads -->
+        <div class="pads">
+            <div class="pad green disabled" id="pad-green" data-color="green"></div>
+            <div class="pad red disabled" id="pad-red" data-color="red"></div>
+            <div class="pad yellow disabled" id="pad-yellow" data-color="yellow"></div>
+            <div class="pad blue disabled" id="pad-blue" data-color="blue"></div>
+        </div>
+
+        <!-- Center hub -->
+        <div class="center-hub" id="centerHub">
+            <div class="hub-label">Score</div>
+            <div class="score-display">
+                <span class="score-value" id="scoreValue">--</span>
+            </div>
+            <button class="btn-start" id="btnStart" title="Start Game">
+                <div class="led" id="led"></div>
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M5.636 5.636a9 9 0 1012.728 0M12 3v6" />
+                </svg>
+            </button>
+        </div>
+    </div>
+
+    <!-- Info bar -->
+    <div class="info-bar">
+        <div class="info-chip">
+            <span class="info-chip-icon">🎯</span>
+            <div>
+                <div class="info-chip-label">Round</div>
+                <div class="info-chip-value" id="roundValue">0</div>
+            </div>
+        </div>
+
+        <div class="info-chip">
+            <span class="info-chip-icon">⚡</span>
+            <div>
+                <div class="info-chip-label">Speed</div>
+                <div class="difficulty-wrapper">
+                    <button class="diff-btn selected" id="diff-easy" data-speed="easy" title="Easy">E</button>
+                    <button class="diff-btn" id="diff-med" data-speed="medium" title="Medium">M</button>
+                    <button class="diff-btn" id="diff-hard" data-speed="hard" title="Hard">H</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="info-chip">
+            <span class="info-chip-icon">🔊</span>
+            <div>
+                <div class="info-chip-label">Sound</div>
+                <button class="diff-btn selected" id="soundToggle" title="Toggle Sound" style="font-size:0.7rem;">♪</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="status-msg" id="statusMsg">Press start to play</div>
+
+<script>
+    // ── Audio Context (Web Audio API for skeuomorphic feel) ──
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    let audioCtx = null;
+    let soundEnabled = true;
+
+    function ensureAudioCtx() {
+        if (!audioCtx) audioCtx = new AudioCtx();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    // Each pad gets a distinct tone frequency (classic Simon frequencies)
+    const TONES = {
+        green:  329.63,  // E4
+        red:    261.63,  // C4
+        yellow: 220.00,  // A3
+        blue:   164.81   // E3
+    };
+
+    function playTone(color, duration = 0.3) {
+        if (!soundEnabled) return;
+        ensureAudioCtx();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+
+        osc.type = 'sine';
+        osc.frequency.value = TONES[color];
+        gain.gain.setValueAtTime(0.25, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+    }
+
+    function playErrorSound() {
+        if (!soundEnabled) return;
+        ensureAudioCtx();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+
+        osc.type = 'sawtooth';
+        osc.frequency.value = 80;
+        gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.8);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.8);
+    }
+
+    function playSuccessChime() {
+        if (!soundEnabled) return;
+        ensureAudioCtx();
+        [523.25, 659.25, 783.99].forEach((freq, i) => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.value = freq;
+            const t = audioCtx.currentTime + i * 0.12;
+            gain.gain.setValueAtTime(0.15, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(t);
+            osc.stop(t + 0.25);
+        });
+    }
+
+    // ── Game State ──
+    const COLORS = ['green', 'red', 'yellow', 'blue'];
+    let sequence = [];
+    let playerIndex = 0;
+    let score = 0;
+    let round = 0;
+    let highScore = parseInt(localStorage.getItem('simon-high-score')) || 0;
+    let isPlaying = false;
+    let isShowingSequence = false;
+    let difficulty = 'easy';
+
+    const SPEED = {
+        easy:   { show: 600, gap: 250 },
+        medium: { show: 400, gap: 150 },
+        hard:   { show: 250, gap: 100 }
+    };
+
+    // ── DOM refs ──
+    const pads = {};
+    COLORS.forEach(c => { pads[c] = document.getElementById(`pad-${c}`); });
+    const scoreEl = document.getElementById('scoreValue');
+    const roundEl = document.getElementById('roundValue');
+    const statusEl = document.getElementById('statusMsg');
+    const ledEl = document.getElementById('led');
+    const consoleEl = document.getElementById('console');
+    const centerHub = document.getElementById('centerHub');
+    const btnStart = document.getElementById('btnStart');
+    const highScoreValEl = document.getElementById('highScoreVal');
+
+    // Init high score display
+    highScoreValEl.textContent = highScore;
+
+    // ── Pad flash ──
+    function flashPad(color, duration) {
+        return new Promise(resolve => {
+            const pad = pads[color];
+            pad.classList.add('active');
+            playTone(color, duration / 1000);
+            setTimeout(() => {
+                pad.classList.remove('active');
+                resolve();
+            }, duration);
+        });
+    }
+
+    // ── Show sequence ──
+    async function showSequence() {
+        isShowingSequence = true;
+        disablePads();
+        statusEl.textContent = 'Watch carefully...';
+        statusEl.className = 'status-msg watching';
+
+        await sleep(500);
+
+        const speed = SPEED[difficulty];
+        for (let i = 0; i < sequence.length; i++) {
+            await flashPad(sequence[i], speed.show);
+            await sleep(speed.gap);
+        }
+
+        isShowingSequence = false;
+        enablePads();
+        playerIndex = 0;
+        statusEl.textContent = 'Your turn!';
+        statusEl.className = 'status-msg success';
+    }
+
+    // ── Next round ──
+    function nextRound() {
+        round++;
+        roundEl.textContent = round;
+
+        // Add a random color
+        const next = COLORS[Math.floor(Math.random() * 4)];
+        sequence.push(next);
+
+        showSequence();
+    }
+
+    // ── Player input ──
+    function handlePadClick(color) {
+        if (!isPlaying || isShowingSequence) return;
+
+        flashPad(color, 200);
+
+        if (color === sequence[playerIndex]) {
+            // Correct
+            playerIndex++;
+            score++;
+            scoreEl.textContent = score;
+
+            if (playerIndex === sequence.length) {
+                // Round complete!
+                disablePads();
+                centerHub.classList.add('pulse-success');
+                playSuccessChime();
+                statusEl.textContent = 'Excellent!';
+                statusEl.className = 'status-msg success';
+
+                setTimeout(() => {
+                    centerHub.classList.remove('pulse-success');
+                    nextRound();
+                }, 1000);
+            }
+        } else {
+            // Wrong!
+            gameOver();
+        }
+    }
+
+    // ── Game Over ──
+    function gameOver() {
+        isPlaying = false;
+        disablePads();
+        playErrorSound();
+
+        // Shake console
+        consoleEl.classList.add('shake-error');
+        setTimeout(() => consoleEl.classList.remove('shake-error'), 600);
+
+        // Flash all pads red
+        COLORS.forEach(c => pads[c].classList.add('active'));
+        setTimeout(() => COLORS.forEach(c => pads[c].classList.remove('active')), 400);
+
+        // Update high score
+        if (round > highScore) {
+            highScore = round;
+            localStorage.setItem('simon-high-score', highScore);
+            highScoreValEl.textContent = highScore;
+        }
+
+        ledEl.classList.remove('on');
+        ledEl.classList.add('error');
+
+        scoreEl.textContent = '!!';
+        scoreEl.classList.add('game-over');
+        statusEl.textContent = `Game over! Score: ${round}. Press start.`;
+        statusEl.className = 'status-msg error';
+
+        setTimeout(() => {
+            ledEl.classList.remove('error');
+            scoreEl.classList.remove('game-over');
+            scoreEl.textContent = '--';
+        }, 2500);
+    }
+
+    // ── Start game ──
+    function startGame() {
+        if (isShowingSequence) return;
+
+        ensureAudioCtx();
+        sequence = [];
+        playerIndex = 0;
+        score = 0;
+        round = 0;
+        isPlaying = true;
+
+        scoreEl.textContent = '0';
+        scoreEl.classList.remove('game-over');
+        roundEl.textContent = '0';
+        ledEl.classList.remove('error');
+        ledEl.classList.add('on');
+
+        statusEl.textContent = 'Starting...';
+        statusEl.className = 'status-msg';
+
+        setTimeout(() => nextRound(), 600);
+    }
+
+    // ── Enable / Disable pads ──
+    function enablePads() {
+        COLORS.forEach(c => pads[c].classList.remove('disabled'));
+    }
+
+    function disablePads() {
+        COLORS.forEach(c => pads[c].classList.add('disabled'));
+    }
+
+    // ── Sleep helper ──
+    function sleep(ms) {
+        return new Promise(r => setTimeout(r, ms));
+    }
+
+    // ── Event listeners ──
+    btnStart.addEventListener('click', startGame);
+
+    COLORS.forEach(color => {
+        pads[color].addEventListener('click', () => handlePadClick(color));
+
+        // Touch support
+        pads[color].addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            handlePadClick(color);
+        });
+    });
+
+    // Difficulty buttons
+    document.querySelectorAll('.diff-btn[data-speed]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            if (isPlaying) return; // Can't change during game
+            document.querySelectorAll('.diff-btn[data-speed]').forEach(b => b.classList.remove('selected'));
+            btn.classList.add('selected');
+            difficulty = btn.dataset.speed;
+        });
+    });
+
+    // Sound toggle
+    const soundToggle = document.getElementById('soundToggle');
+    soundToggle.addEventListener('click', () => {
+        soundEnabled = !soundEnabled;
+        soundToggle.textContent = soundEnabled ? '♪' : '✕';
+        soundToggle.classList.toggle('selected', soundEnabled);
+    });
+
+    // Keyboard shortcuts
+    document.addEventListener('keydown', (e) => {
+        if (!isPlaying || isShowingSequence) return;
+        const keyMap = { 'q': 'green', 'w': 'red', 'a': 'yellow', 's': 'blue' };
+        if (keyMap[e.key.toLowerCase()]) {
+            handlePadClick(keyMap[e.key.toLowerCase()]);
+        }
+    });
+
+    // Space to start
+    document.addEventListener('keydown', (e) => {
+        if (e.key === ' ' || e.key === 'Enter') {
+            e.preventDefault();
+            startGame();
+        }
+    });
+</script>
+
+</body>
+</html>
